@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎬 دراما — عالم الدراما بلا حدود</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#0A0A0F; font-family:'Segoe UI',Tahoma,Arial,sans-serif; direction:rtl; }
+    input::placeholder { color:#8A8799; }
+    ::-webkit-scrollbar { width:6px; }
+    ::-webkit-scrollbar-track { background:#13131A; }
+    ::-webkit-scrollbar-thumb { background:#2A2A3A; border-radius:3px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const C = {
+  bg:"#0A0A0F", surf:"#13131A", card:"#1C1C28",
+  acc:"#C8A84B", accD:"#8B6E2A", red:"#E63946",
+  txt:"#F0EDE6", mut:"#8A8799", brd:"#2A2A3A",
+};
+
+const CURR = {
+  SAR:{ sym:"ر.س", rate:1,     tax:0.15, flag:"🇸🇦" },
+  USD:{ sym:"$",   rate:0.267, tax:0,    flag:"🇺🇸" },
+};
+
+const DRAMAS = [
+  { id:1, title:"قلوب في الميزان",  genre:"رومانسي",  ep:30, stars:9.2, views:"2.1M", icon:"🌹", desc:"قصة حب تجمع بين عائلتين متنافستين في عالم الأعمال",       premium:false },
+  { id:2, title:"السلطان والعبيد", genre:"تاريخي",   ep:45, stars:9.5, views:"5.3M", icon:"👑", desc:"ملحمة تاريخية تروي قصة إمبراطورية عظيمة وصراع العروش",    premium:true  },
+  { id:3, title:"أسرار القاهرة",   genre:"غموض",     ep:20, stars:8.8, views:"1.8M", icon:"🔍", desc:"محقق يكشف أسراراً دفينة في قلب القاهرة القديمة",          premium:true  },
+  { id:4, title:"نور الأمل",        genre:"اجتماعي", ep:35, stars:8.6, views:"3.2M", icon:"✨", desc:"رحلة امرأة تتحدى المجتمع لتحقق أحلامها",                   premium:false },
+  { id:5, title:"لعبة الأشباح",    genre:"إثارة",    ep:16, stars:9.0, views:"2.7M", icon:"🌑", desc:"إثارة ورعب في عالم الجريمة المنظمة",                       premium:true  },
+  { id:6, title:"بيت الياسمين",    genre:"عائلي",    ep:50, stars:8.4, views:"4.1M", icon:"🌸", desc:"حكاية عائلة تجمع الحب والفراق عبر الأجيال",                premium:false },
+];
+
+const PLANS = [
+  { id:"basic",   name:"أساسي",   sar:29, color:"#4A90D9", pop:false,
+    feats:["مشاهدة HD","جهاز واحد","إعلانات محدودة","المسلسلات المجانية"] },
+  { id:"premium", name:"بريميوم", sar:59, color:"#C8A84B", pop:true,
+    feats:["مشاهدة 4K","4 أجهزة","بدون إعلانات","كل المسلسلات","تحميل للمشاهدة لاحقاً"] },
+  { id:"family",  name:"عائلي",   sar:89, color:"#9B59B6", pop:false,
+    feats:["مشاهدة 4K","6 أجهزة","بدون إعلانات","كل المسلسلات","حسابات أطفال","تحميل غير محدود"] },
+];
+
+const PAY_METHODS = [
+  { id:"card",   label:"💳 بطاقة",       all:true  },
+  { id:"apple",  label:"🍎 Apple Pay",   all:true  },
+  { id:"paypal", label:"🅿️ PayPal",     all:true  },
+  { id:"tap",    label:"🟢 Tap Payments",all:true  },
+  { id:"mada",   label:"💚 مدى",         sar:true  },
+];
+
+function App() {
+  const [page, setPage]         = useState("home");
+  const [cur, setCur]           = useState("SAR");
+  const [plan, setPlan]         = useState(null);
+  const [step, setStep]         = useState(1);
+  const [subbed, setSubbed]     = useState(false);
+  const [myPlan, setMyPlan]     = useState(null);
+  const [drama, setDrama]       = useState(null);
+  const [method, setMethod]     = useState("card");
+  const [card, setCard]         = useState({num:"",name:"",exp:"",cvv:""});
+  const [busy, setBusy]         = useState(false);
+  const [toast, setToast]       = useState(null);
+
+  const cc = CURR[cur];
+  const px = (sar) => (sar * cc.rate * (1 + cc.tax)).toFixed(2);
+  const pxB = (sar) => cur==="SAR" ? (sar*cc.rate).toFixed(0) : (sar*cc.rate).toFixed(2);
+  const fmt = (n) => `${cc.sym}${n}`;
+
+  const toast_ = (m) => { setToast(m); setTimeout(()=>setToast(null),3000); };
+
+  const pay = () => {
+    setBusy(true);
+    setTimeout(()=>{ setBusy(false); setSubbed(true); setMyPlan(plan); setStep(3); toast_("تم الاشتراك بنجاح! 🎉"); },2000);
+  };
+
+  const fmtCard = (v) => v.replace(/\D/g,"").slice(0,16).replace(/(.{4})/g,"$1 ").trim();
+  const fmtExp  = (v) => { const d=v.replace(/\D/g,"").slice(0,4); return d.length>=3?d.slice(0,2)+"/"+d.slice(2):d; };
+
+  // ─── styles ───────────────────────────────────────────────
+  const nav = { background:C.surf, borderBottom:`1px solid ${C.brd}`, padding:"0 16px",
+    display:"flex", alignItems:"center", justifyContent:"space-between",
+    height:60, position:"sticky", top:0, zIndex:100, flexWrap:"wrap", gap:6 };
+
+  const btnP = { background:C.acc, color:C.bg, border:"none", borderRadius:10,
+    padding:"11px 26px", fontWeight:800, fontSize:15, cursor:"pointer" };
+
+  const btnG = { background:"transparent", color:C.txt, border:`1.5px solid ${C.brd}`,
+    borderRadius:10, padding:"11px 26px", fontWeight:600, fontSize:15, cursor:"pointer" };
+
+  const nb = (a) => ({ background:a?C.acc:"transparent", color:a?C.bg:C.mut,
+    border:"none", borderRadius:8, padding:"6px 13px", cursor:"pointer",
+    fontWeight:a?700:500, fontSize:13 });
+
+  const cb = (a) => ({ background:a?"#1e3a2f":"transparent", color:a?"#4caf50":C.mut,
+    border:a?"1.5px solid #4caf50":`1px solid ${C.brd}`, borderRadius:8,
+    padding:"5px 11px", cursor:"pointer", fontWeight:a?700:500, fontSize:13,
+    display:"flex", alignItems:"center", gap:4 });
+
+  const mb = (a) => ({ flex:1, background:a?C.acc+"22":C.surf,
+    border:a?`2px solid ${C.acc}`:`1px solid ${C.brd}`, borderRadius:10,
+    padding:"9px 8px", color:a?C.acc:C.mut, cursor:"pointer",
+    fontWeight:a?700:500, fontSize:12, textAlign:"center" });
+
+  const inp = { width:"100%", background:C.surf, border:`1px solid ${C.brd}`,
+    borderRadius:10, padding:"11px 14px", color:C.txt, fontSize:15,
+    marginBottom:12, outline:"none" };
+
+  const box = { maxWidth:480, margin:"0 auto", background:C.card,
+    borderRadius:16, padding:26, border:`1px solid ${C.brd}` };
+
+  const lbl = { fontSize:13, color:C.mut, marginBottom:5, display:"block", fontWeight:600 };
+
+  // ─── render ───────────────────────────────────────────────
+  return (
+    <div style={{ background:C.bg, minHeight:"100vh", color:C.txt }}>
+
+      {/* TOAST */}
+      {toast && (
+        <div style={{ position:"fixed", bottom:20, left:"50%", transform:"translateX(-50%)",
+          background:"#1a2f1a", border:"1px solid #4caf50", color:"#4caf50",
+          padding:"12px 22px", borderRadius:12, zIndex:9999, fontWeight:600,
+          fontSize:14, whiteSpace:"nowrap" }}>{toast}</div>
+      )}
+
+      {/* NAV */}
+      <nav style={nav}>
+        <span style={{ fontSize:21, fontWeight:800, color:C.acc, cursor:"pointer" }}
+          onClick={()=>setPage("home")}>🎬 دراما</span>
+        <div style={{ display:"flex", gap:5, alignItems:"center", flexWrap:"wrap" }}>
+          <button style={nb(page==="home")}   onClick={()=>setPage("home")}>الرئيسية</button>
+          <button style={nb(page==="browse")} onClick={()=>setPage("browse")}>المسلسلات</button>
+          <button style={nb(page==="plans")}  onClick={()=>setPage("plans")}>الاشتراكات</button>
+          <div style={{ display:"flex", gap:5 }}>
+            {Object.entries(CURR).map(([k,v])=>(
+              <button key={k} style={cb(cur===k)} onClick={()=>setCur(k)}>{v.flag} {k}</button>
+            ))}
+          </div>
+        </div>
+      </nav>
+
+      {/* ══ HOME ══ */}
+      {page==="home" && <>
+        <div style={{ background:"linear-gradient(135deg,#0A0A0F,#1a1025,#0d1a2e)",
+          padding:"56px 20px", textAlign:"center" }}>
+          <div style={{ fontSize:60, marginBottom:12 }}>🎬</div>
+          <h1 style={{ fontSize:38, fontWeight:900, margin:0,
+            background:`linear-gradient(90deg,${C.acc},#fff,${C.acc})`,
+            WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>
+            عالم الدراما بلا حدود
+          </h1>
+          <p style={{ color:C.mut, fontSize:16, margin:"14px 0 26px" }}>
+            آلاف المسلسلات العربية والعالمية في مكان واحد
+          </p>
+          {subbed && (
+            <div style={{ background:C.acc+"22", border:`1px solid ${C.acc}`, borderRadius:10,
+              padding:"7px 18px", display:"inline-block", marginBottom:16, color:C.acc, fontWeight:700 }}>
+              ✓ مشترك في خطة {myPlan?.name}
+            </div>
+          )}
+          <div style={{ display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap" }}>
+            <button style={btnP} onClick={()=>setPage("browse")}>ابدأ المشاهدة</button>
+            {!subbed && <button style={btnG} onClick={()=>setPage("plans")}>اشترك الآن</button>}
+          </div>
+        </div>
+
+        {/* stats */}
+        <div style={{ display:"flex", justifyContent:"center", gap:32, padding:"18px",
+          background:C.surf, borderBottom:`1px solid ${C.brd}`, flexWrap:"wrap" }}>
+          {[["+5000","مسلسل"],["12M+","مشترك"],["4K","جودة"],["30+","دولة"]].map(([n,l])=>(
+            <div key={l} style={{ textAlign:"center" }}>
+              <div style={{ fontSize:22, fontWeight:900, color:C.acc }}>{n}</div>
+              <div style={{ color:C.mut, fontSize:12 }}>{l}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* featured */}
+        <div style={{ padding:"24px 18px" }}>
+          <div style={{ fontSize:19, fontWeight:800, marginBottom:14 }}>🔥 الأكثر مشاهدة</div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))", gap:13 }}>
+            {DRAMAS.slice(0,3).map(d=>(
+              <div key={d.id} onClick={()=>setDrama(d)}
+                style={{ background:C.card, borderRadius:13, overflow:"hidden",
+                  cursor:"pointer", border:`1px solid ${C.brd}` }}>
+                <div style={{ height:115, display:"flex", alignItems:"center",
+                  justifyContent:"center", fontSize:50,
+                  background:"linear-gradient(145deg,#1C1C35,#2a1a35)" }}>{d.icon}</div>
+                <div style={{ padding:13 }}>
+                  <div style={{ fontWeight:700, fontSize:14, marginBottom:4 }}>{d.title}</div>
+                  <div style={{ color:C.mut, fontSize:11, display:"flex", gap:7, marginBottom:5 }}>
+                    <span>⭐ {d.stars}</span><span>👁 {d.views}</span>
+                  </div>
+                  {d.premium && !subbed
+                    ? <span style={{ background:C.accD, color:C.acc, borderRadius:6, padding:"2px 8px", fontSize:10, fontWeight:700 }}>🔒 بريميوم</span>
+                    : <span style={{ color:"#4caf50", fontSize:11 }}>▶ شاهد الآن</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </>}
+
+      {/* ══ BROWSE ══ */}
+      {page==="browse" && (
+        <div style={{ padding:"24px 18px" }}>
+          <div style={{ fontSize:19, fontWeight:800, marginBottom:14 }}>📺 جميع المسلسلات</div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))", gap:13 }}>
+            {DRAMAS.map(d=>(
+              <div key={d.id} onClick={()=>setDrama(d)}
+                style={{ background:C.card, borderRadius:13, overflow:"hidden",
+                  cursor:"pointer", border:`1px solid ${C.brd}` }}>
+                <div style={{ height:115, display:"flex", alignItems:"center",
+                  justifyContent:"center", fontSize:50,
+                  background:"linear-gradient(145deg,#1C1C35,#2a1a35)" }}>{d.icon}</div>
+                <div style={{ padding:13 }}>
+                  <div style={{ fontWeight:700, fontSize:14, marginBottom:3 }}>{d.title}</div>
+                  <div style={{ color:C.mut, fontSize:11, display:"flex", gap:7, marginBottom:3 }}>
+                    <span>{d.genre}</span><span>{d.ep} حلقة</span>
+                  </div>
+                  <div style={{ color:C.mut, fontSize:11, display:"flex", gap:7, marginBottom:5 }}>
+                    <span>⭐ {d.stars}</span><span>👁 {d.views}</span>
+                  </div>
+                  {d.premium && !subbed
+                    ? <span style={{ background:C.accD, color:C.acc, borderRadius:6, padding:"2px 8px", fontSize:10, fontWeight:700 }}>🔒 بريميوم</span>
+                    : <span style={{ color:"#4caf50", fontSize:11, fontWeight:600 }}>▶ شاهد الآن</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ══ PLANS ══ */}
+      {page==="plans" && (
+        <div style={{ padding:"24px 18px" }}>
+          <div style={{ textAlign:"center", marginBottom:24 }}>
+            <div style={{ fontSize:36 }}>💎</div>
+            <div style={{ fontSize:24, fontWeight:900, marginBottom:6 }}>اختر خطتك</div>
+            <div style={{ color:C.mut, marginBottom:14 }}>استمتع بأفضل تجربة مشاهدة</div>
+            <div style={{ display:"inline-flex", gap:6, background:C.surf, borderRadius:10, padding:5 }}>
+              {Object.entries(CURR).map(([k,v])=>(
+                <button key={k} style={{ ...cb(cur===k), padding:"6px 16px", fontSize:13 }}
+                  onClick={()=>setCur(k)}>{v.flag} {k}</button>
+              ))}
+            </div>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))", gap:16 }}>
+            {PLANS.map(p=>(
+              <div key={p.id} style={{ background:C.card, borderRadius:15, padding:20,
+                border:p.pop?`2px solid ${p.color}`:`1px solid ${C.brd}`,
+                position:"relative", textAlign:"center" }}>
+                {p.pop && <div style={{ position:"absolute", top:-12, right:"50%",
+                  transform:"translateX(50%)", background:p.color, color:"#000",
+                  borderRadius:20, padding:"3px 14px", fontSize:11, fontWeight:800 }}>الأكثر شيوعاً</div>}
+                <div style={{ fontSize:18, fontWeight:800, color:p.color, marginBottom:6 }}>{p.name}</div>
+                <div style={{ fontSize:34, fontWeight:900, color:p.color }}>
+                  {cc.sym}{pxB(p.sar)}
+                </div>
+                <div style={{ color:C.mut, fontSize:12, marginBottom:10 }}>شهرياً</div>
+                {cc.tax>0 && (
+                  <div style={{ fontSize:10, color:C.mut, marginBottom:10,
+                    background:C.surf, borderRadius:7, padding:"3px 8px" }}>
+                    + ضريبة 15% • الإجمالي {cc.sym}{px(p.sar)}
+                  </div>
+                )}
+                <div style={{ marginBottom:16, textAlign:"right" }}>
+                  {p.feats.map(f=>(
+                    <div key={f} style={{ display:"flex", alignItems:"center", gap:7,
+                      marginBottom:8, fontSize:13 }}>
+                      <span style={{ color:p.color }}>✓</span>{f}
+                    </div>
+                  ))}
+                </div>
+                {subbed && myPlan?.id===p.id
+                  ? <div style={{ background:"#1a2f1a", color:"#4caf50", borderRadius:9,
+                      padding:9, fontWeight:700, fontSize:13 }}>✓ خطتك الحالية</div>
+                  : <button style={{ ...btnP, background:p.color, width:"100%", padding:"10px" }}
+                      onClick={()=>{ setPlan(p); setStep(1); setPage("pay"); }}>
+                      اشترك الآن
+                    </button>
+                }
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ══ PAYMENT ══ */}
+      {page==="pay" && plan && (
+        <div style={{ padding:"24px 18px", maxWidth:500, margin:"0 auto" }}>
+
+          {/* steps */}
+          <div style={{ display:"flex", gap:6, marginBottom:24, justifyContent:"center" }}>
+            {["اختر الطريقة","أدخل البيانات","تأكيد"].map((t,i)=>(
+              <div key={i} style={{ display:"flex", alignItems:"center", gap:4 }}>
+                <div style={{ width:26, height:26, borderRadius:"50%",
+                  background:step>i?C.acc:step===i+1?C.acc:C.brd,
+                  display:"flex", alignItems:"center", justifyContent:"center",
+                  fontSize:12, fontWeight:700, color:step>=i+1?C.bg:C.mut }}>{i+1}</div>
+                <span style={{ fontSize:10, color:step===i+1?C.acc:C.mut }}>{t}</span>
+                {i<2 && <div style={{ width:14, height:2, background:C.brd }} />}
+              </div>
+            ))}
+          </div>
+
+          {/* STEP 1 */}
+          {step===1 && (
+            <div style={box}>
+              <div style={{ textAlign:"center", marginBottom:18 }}>
+                <div style={{ fontSize:17, fontWeight:800 }}>خطة {plan.name}</div>
+                <div style={{ fontSize:28, fontWeight:900, color:C.acc, margin:"7px 0" }}>
+                  {fmt(pxB(plan.sar))}<span style={{ fontSize:12, color:C.mut }}>/شهر</span>
+                </div>
+                <div style={{ fontSize:11, color:C.mut }}>{cc.flag} الدفع بـ {cur}</div>
+              </div>
+              <div style={lbl}>طريقة الدفع</div>
+              <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                {PAY_METHODS.filter(m=>m.all||(m.sar&&cur==="SAR")).map(m=>(
+                  <button key={m.id} style={{ ...mb(method===m.id),
+                    flex:"1 1 calc(33% - 8px)", minWidth:90 }}
+                    onClick={()=>setMethod(m.id)}>{m.label}</button>
+                ))}
+              </div>
+              <button style={{ ...btnP, width:"100%", marginTop:16 }} onClick={()=>setStep(2)}>
+                التالي ←
+              </button>
+              <button style={{ ...btnG, width:"100%", marginTop:9 }} onClick={()=>setPage("plans")}>
+                رجوع
+              </button>
+            </div>
+          )}
+
+          {/* STEP 2 */}
+          {step===2 && (
+            <div style={box}>
+              {method==="card" && <>
+                <div style={{ fontSize:16, fontWeight:800, marginBottom:16 }}>💳 بيانات البطاقة</div>
+                <div style={lbl}>رقم البطاقة</div>
+                <input style={inp} placeholder="0000 0000 0000 0000"
+                  value={card.num} onChange={e=>setCard({...card,num:fmtCard(e.target.value)})} />
+                <div style={lbl}>اسم حامل البطاقة</div>
+                <input style={inp} placeholder="الاسم كما هو على البطاقة"
+                  value={card.name} onChange={e=>setCard({...card,name:e.target.value})} />
+                <div style={{ display:"flex", gap:10 }}>
+                  <div style={{ flex:1 }}>
+                    <div style={lbl}>تاريخ الانتهاء</div>
+                    <input style={inp} placeholder="MM/YY"
+                      value={card.exp} onChange={e=>setCard({...card,exp:fmtExp(e.target.value)})} />
+                  </div>
+                  <div style={{ flex:1 }}>
+                    <div style={lbl}>CVV</div>
+                    <input style={inp} placeholder="000" maxLength={3}
+                      value={card.cvv} onChange={e=>setCard({...card,cvv:e.target.value.replace(/\D/g,"").slice(0,3)})} />
+                  </div>
+                </div>
+              </>}
+
+              {method==="tap" && (
+                <div style={{ textAlign:"center", padding:"28px 0" }}>
+                  <div style={{ fontSize:52 }}>🟢</div>
+                  <div style={{ fontWeight:800, fontSize:17, margin:"10px 0 5px", color:"#00b374" }}>Tap Payments</div>
+                  <div style={{ color:C.mut, fontSize:12, marginBottom:14 }}>بوابة دفع آمنة تدعم الخليج العربي</div>
+                  <div style={{ display:"flex", justifyContent:"center", gap:7, flexWrap:"wrap" }}>
+                    {["VISA","MasterCard","مدى","KNET","Benefit"].map(b=>(
+                      <span key={b} style={{ background:C.surf, border:`1px solid ${C.brd}`,
+                        borderRadius:6, padding:"3px 9px", fontSize:10, color:C.mut }}>{b}</span>
+                    ))}
+                  </div>
+                  <div style={{ marginTop:12, background:"#00b37422", border:"1px solid #00b374",
+                    borderRadius:8, padding:"7px 12px", fontSize:11, color:"#00b374" }}>
+                    ✓ يدعم SAR • KWD • AED • BHD • QAR
+                  </div>
+                </div>
+              )}
+
+              {["apple","paypal","mada"].includes(method) && (
+                <div style={{ textAlign:"center", padding:"32px 0" }}>
+                  <div style={{ fontSize:56 }}>
+                    {method==="apple"?"🍎":method==="paypal"?"🅿️":"💚"}
+                  </div>
+                  <div style={{ fontWeight:700, fontSize:16, margin:"12px 0 5px" }}>
+                    {method==="apple"?"Apple Pay":method==="paypal"?"PayPal":"مدى"}
+                  </div>
+                  <div style={{ color:C.mut, fontSize:12 }}>سيتم التوجيه لإتمام الدفع</div>
+                </div>
+              )}
+
+              {/* summary */}
+              <div style={{ background:C.surf, borderRadius:10, padding:13, marginBottom:13 }}>
+                <div style={{ display:"flex", justifyContent:"space-between", marginBottom:5, fontSize:14 }}>
+                  <span style={{ color:C.mut }}>خطة {plan.name}</span>
+                  <span>{fmt(pxB(plan.sar))}</span>
+                </div>
+                {cc.tax>0 && (
+                  <div style={{ display:"flex", justifyContent:"space-between", marginBottom:5, fontSize:14 }}>
+                    <span style={{ color:C.mut }}>ضريبة القيمة المضافة 15%</span>
+                    <span>{fmt((plan.sar*cc.rate*cc.tax).toFixed(2))}</span>
+                  </div>
+                )}
+                <div style={{ height:1, background:C.brd, margin:"7px 0" }} />
+                <div style={{ display:"flex", justifyContent:"space-between", fontWeight:800, fontSize:15 }}>
+                  <span>الإجمالي</span>
+                  <span style={{ color:C.acc }}>{fmt(px(plan.sar))}</span>
+                </div>
+                <div style={{ textAlign:"left", marginTop:5 }}>
+                  <span style={{ fontSize:10, color:C.mut }}>{cc.flag} {cur}</span>
+                </div>
+              </div>
+
+              <button style={{ ...btnP, width:"100%", opacity:busy?0.7:1 }}
+                onClick={pay} disabled={busy}>
+                {busy ? "⏳ جاري المعالجة..." : `✓ ادفع ${fmt(px(plan.sar))}`}
+              </button>
+              <button style={{ ...btnG, width:"100%", marginTop:9 }} onClick={()=>setStep(1)}>رجوع</button>
+            </div>
+          )}
+
+          {/* STEP 3 */}
+          {step===3 && (
+            <div style={{ ...box, textAlign:"center", padding:"34px 22px" }}>
+              <div style={{ fontSize:66 }}>🎉</div>
+              <div style={{ fontSize:21, fontWeight:900, color:"#4caf50", margin:"13px 0 5px" }}>
+                تم الاشتراك بنجاح!
+              </div>
+              <div style={{ color:C.mut, marginBottom:18 }}>مرحباً بك في خطة {plan?.name} 🌟</div>
+              <div style={{ background:C.surf, borderRadius:10, padding:13, marginBottom:18, fontSize:13 }}>
+                {[["الخطة", plan?.name],
+                  ["المبلغ المدفوع", fmt(px(plan?.sar||59))],
+                  ["العملة", `${cc.flag} ${cur}`]
+                ].map(([k,v])=>(
+                  <div key={k} style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
+                    <span style={{ color:C.mut }}>{k}</span>
+                    <span style={{ fontWeight:700 }}>{v}</span>
+                  </div>
+                ))}
+              </div>
+              <button style={{ ...btnP, width:"100%" }} onClick={()=>setPage("browse")}>
+                ابدأ المشاهدة الآن 🎬
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ══ DRAMA MODAL ══ */}
+      {drama && (
+        <div onClick={()=>setDrama(null)}
+          style={{ position:"fixed", inset:0, background:"#000a", zIndex:200,
+            display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+          <div onClick={e=>e.stopPropagation()}
+            style={{ background:C.card, borderRadius:17, padding:24, maxWidth:430,
+              width:"100%", border:`1px solid ${C.brd}`, maxHeight:"90vh", overflowY:"auto" }}>
+            <div style={{ fontSize:64, textAlign:"center", marginBottom:12 }}>{drama.icon}</div>
+            <div style={{ fontSize:19, fontWeight:900, marginBottom:5 }}>{drama.title}</div>
+            <div style={{ display:"flex", gap:8, marginBottom:11, flexWrap:"wrap" }}>
+              {[drama.genre, `${drama.ep} حلقة`].map(t=>(
+                <span key={t} style={{ background:C.surf, borderRadius:7, padding:"3px 9px",
+                  fontSize:11, color:C.mut }}>{t}</span>
+              ))}
+              <span style={{ background:C.surf, borderRadius:7, padding:"3px 9px",
+                fontSize:11, color:C.acc }}>⭐ {drama.stars}</span>
+            </div>
+            <div style={{ color:C.mut, marginBottom:17, lineHeight:1.7, fontSize:13 }}>{drama.desc}</div>
+            {drama.premium && !subbed ? <>
+              <div style={{ background:C.accD+"44", border:`1px solid ${C.accD}`, borderRadius:9,
+                padding:12, marginBottom:13, color:C.acc, fontSize:13 }}>
+                🔒 هذا المسلسل يتطلب اشتراكاً مدفوعاً
+              </div>
+              <button style={{ ...btnP, width:"100%" }}
+                onClick={()=>{ setDrama(null); setPage("plans"); }}>اشترك للمشاهدة</button>
+            </> : (
+              <button style={{ ...btnP, width:"100%", background:"#e63946" }}
+                onClick={()=>{ toast_("▶ يتم الآن تشغيل "+drama.title); setDrama(null); }}>
+                ▶ شاهد الآن
+              </button>
+            )}
+            <button style={{ ...btnG, width:"100%", marginTop:9 }} onClick={()=>setDrama(null)}>إغلاق</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
